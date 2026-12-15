@@ -1,0 +1,23 @@
+{
+  "grammars": [
+    {
+      "name": "rwmod",
+      "camelcase": "RWMod",
+      "scope": "source.rwmod",
+      "path": ".",
+      "file-types": ["ini", "template"],
+      "injection-regex": "^rwmod$",
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "Apache-2.0",
+    "description": "RWMod（Luke 语）的无损、可恢复 tree-sitter 文法",
+    "authors": [
+      {
+        "name": "codegraph-rwmod contributors"
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "codegraph-rwmod",
+  "version": "0.8.0",
+  "private": true,
+  "description": "CodeGraph 的 RWMod 原生语言支持",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.12.0 <23"
+  },
+  "scripts": {
+    "install:codegraph": "node scripts/install.mjs",
+    "test:install": "node --test scripts/install.test.mjs",
+    "typecheck": "corepack pnpm --dir tree-sitter-rwmod typecheck",
+    "test": "corepack pnpm --dir tree-sitter-rwmod test",
+    "build": "corepack pnpm --dir tree-sitter-rwmod build",
+    "patch": "node scripts/patch.mjs",
+    "check:codegraph": "node scripts/check.mjs",
+    "check:upstream": "npm --prefix upstream test -- --maxWorkers=2",
+    "check:toolkit": "node scripts/check-toolkit.mjs",
+    "clean": "node scripts/install.mjs --clean",
+    "benchmark": "node scripts/benchmark.mjs",
+    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm build && corepack pnpm test:install && corepack pnpm check:codegraph",
+    "release": "corepack pnpm install:codegraph && npm ci --prefix upstream && corepack pnpm check && node scripts/release.mjs"
+  }
+}

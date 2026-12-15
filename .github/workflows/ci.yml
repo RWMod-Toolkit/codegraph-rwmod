@@ -1,0 +1,125 @@
+name: 验证并发布
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: codegraph-rwmod-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 验证
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm --dir tree-sitter-rwmod test:native
+      - run: pnpm install:codegraph
+      - run: npm ci --prefix upstream
+      - run: pnpm check
+      - if: runner.os == 'Linux'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: npm --prefix upstream test -- --maxWorkers=2
+
+  build:
+    name: 构建发行包
+    if: github.event_name != 'pull_request' && !github.event.repository.fork
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.run_id }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    name: 发布已验收的资产
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.run_id }}
+          path: dist
+      - name: 校验发行文件
+        working-directory: dist
+        run: sha256sum --check SHA256SUMS.txt
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit == $commit and .dirty == false) | .version' dist/release.json)
+          assets=(dist/*.tgz dist/*.zip dist/release.json dist/SHA256SUMS.txt)
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="v$version"
+            if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+              echo "标签 $GITHUB_REF_NAME 与项目版本 $tag 不一致" >&2
+              exit 1
+            fi
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+              if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+                echo "$tag 已指向其他提交，请先提升项目版本" >&2
+                exit 1
+              fi
+              has_manifest=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name == "release.json"] | any')
+              if [[ "$has_manifest" == "true" ]]; then
+                echo "$tag 已存在同提交的正式发布资产，跳过覆盖"
+              else
+                gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              fi
+            else
+              gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "codegraph-rwmod $tag" --generate-notes --latest
+            fi
+          else
+            gh release delete test --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes >/dev/null 2>&1 || true
+            gh release create test "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "codegraph-rwmod 测试发行版" --notes "由 main 分支提交 $GITHUB_SHA 的 CI 自动构建。" --prerelease
+          fi

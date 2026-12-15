@@ -1,0 +1,460 @@
+{
+  "schemaVersion": "1.0.0",
+  "inheritance": true,
+  "thresholds": {
+    "precision": 1,
+    "recall": 1
+  },
+  "edges": [
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "canBuild_special",
+      "kind": "references",
+      "targetPath": "mod/emoji.ini",
+      "targetKind": "unit",
+      "targetName": "👾+2",
+      "originalKey": "name"
+    },
+    {
+      "sourcePath": "mod/caller.ini",
+      "sourceKind": "unit",
+      "sourceName": "Caller",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "unit",
+      "targetName": "Demo",
+      "originalKey": "convertTo"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "reads",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "memory",
+      "targetName": "AI加强",
+      "originalKey": "autoTrigger"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "action",
+      "targetName": "secondary",
+      "originalKey": "alsoTriggerAction"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "writes",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "memory",
+      "targetName": "AI加强",
+      "originalKey": "setUnitMemory"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "projectile",
+      "sourceName": "shell",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "effect",
+      "targetName": "smoke",
+      "originalKey": "explodeEffect"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "turret",
+      "sourceName": "clone",
+      "kind": "inherits",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "turret",
+      "targetName": "main",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "turret",
+      "sourceName": "main",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "projectile",
+      "targetName": "shell",
+      "originalKey": "projectile"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "references",
+      "targetPath": "mod/tank.ini",
+      "targetKind": "unit",
+      "targetName": "Tank",
+      "originalKey": "canBuild_1_name"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "inherits",
+      "targetPath": "mod/base.template",
+      "targetKind": "unit",
+      "targetName": "BaseUnit",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "inherits",
+      "targetPath": "mod/weapon.template",
+      "targetKind": "unit",
+      "targetName": "WeaponComponent",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "inherits",
+      "targetPath": "mod/overdrive.template",
+      "targetKind": "unit",
+      "targetName": "OverdriveComponent",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "uses_asset",
+      "targetPath": "mod/art/unit.svg",
+      "targetKind": "asset",
+      "targetName": "unit.svg",
+      "originalKey": "image"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "uses_tag",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "tag",
+      "targetName": "ground",
+      "originalKey": "tags"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/tank.ini",
+      "targetKind": "unit",
+      "targetName": "Tank",
+      "originalKey": "addUnitsIntoTransport"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/tank.ini",
+      "targetKind": "unit",
+      "targetName": "Tank",
+      "originalKey": "attachments_addNewUnits"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "attachment",
+      "targetName": "north",
+      "originalKey": "attachments_onlyOnSlots"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "animation",
+      "targetName": "idle",
+      "originalKey": "whenBuilding_playAnimation"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "decal",
+      "targetName": "guide",
+      "originalKey": "fireTurretXAtGround_showGuideDecals"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "resource",
+      "targetName": "gold",
+      "originalKey": "resourceAmount"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "resource",
+      "targetName": "gold",
+      "originalKey": "setResourcesWithLogic"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "secondary",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "resource",
+      "targetName": "credits",
+      "originalKey": "resourceAmount"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "uses_tag",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "tag",
+      "targetName": "ground",
+      "originalKey": "addWaypoint_target_nearestUnit_tagged"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "action",
+      "sourceName": "primary",
+      "kind": "writes",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "memory",
+      "targetName": "targets",
+      "originalKey": "shrinkArrays"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "projectile",
+      "sourceName": "shell",
+      "kind": "uses_asset",
+      "targetPath": "mod/art/beam.svg",
+      "targetKind": "asset",
+      "targetName": "beam.svg",
+      "originalKey": "beamImage"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "decal",
+      "sourceName": "guide",
+      "kind": "uses_asset",
+      "targetPath": "mod/art/guide.svg",
+      "targetKind": "asset",
+      "targetName": "guide.svg",
+      "originalKey": "image"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "attachment",
+      "sourceName": "center",
+      "kind": "references",
+      "targetPath": "mod/tank.ini",
+      "targetKind": "unit",
+      "targetName": "Tank",
+      "originalKey": "onCreateSpawnUnitOf"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "attachment",
+      "sourceName": "north",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "attachment",
+      "targetName": "center",
+      "originalKey": "@copyFromSection"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "attachment",
+      "sourceName": "north",
+      "kind": "references",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "turret",
+      "targetName": "main",
+      "originalKey": "@copyFromSection"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "writes",
+      "targetPath": "mod/unit.ini",
+      "targetKind": "memory",
+      "targetName": "ammo",
+      "originalKey": "updateUnitMemory"
+    },
+    {
+      "sourcePath": "mod/caller.ini",
+      "sourceKind": "unit",
+      "sourceName": "Caller",
+      "kind": "inherits",
+      "targetPath": "mod/all-units.template",
+      "targetKind": "unit",
+      "targetName": "GlobalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/unit.ini",
+      "sourceKind": "unit",
+      "sourceName": "Demo",
+      "kind": "inherits",
+      "targetPath": "mod/all-units.template",
+      "targetKind": "unit",
+      "targetName": "GlobalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/emoji.ini",
+      "sourceKind": "unit",
+      "sourceName": "👾+2",
+      "kind": "inherits",
+      "targetPath": "mod/all-units.template",
+      "targetKind": "unit",
+      "targetName": "GlobalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/tank.ini",
+      "sourceKind": "unit",
+      "sourceName": "Tank",
+      "kind": "inherits",
+      "targetPath": "mod/all-units.template",
+      "targetKind": "unit",
+      "targetName": "GlobalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/outside.ini",
+      "sourceKind": "unit",
+      "sourceName": "missing.ini",
+      "kind": "inherits",
+      "targetPath": "mod/all-units.template",
+      "targetKind": "unit",
+      "targetName": "GlobalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/nested/a.ini",
+      "sourceKind": "unit",
+      "sourceName": "A",
+      "kind": "inherits",
+      "targetPath": "mod/nested/all-units.template",
+      "targetKind": "unit",
+      "targetName": "LocalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/nested/b.ini",
+      "sourceKind": "unit",
+      "sourceName": "B",
+      "kind": "inherits",
+      "targetPath": "mod/nested/all-units.template",
+      "targetKind": "unit",
+      "targetName": "LocalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/nested/silent.ini",
+      "sourceKind": "unit",
+      "sourceName": "Silent",
+      "kind": "inherits",
+      "targetPath": "mod/nested/all-units.template",
+      "targetKind": "unit",
+      "targetName": "LocalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/nested/invalid.ini",
+      "sourceKind": "unit",
+      "sourceName": "Invalid",
+      "kind": "inherits",
+      "targetPath": "mod/nested/all-units.template",
+      "targetKind": "unit",
+      "targetName": "LocalDefaults",
+      "originalKey": "@all-units.template"
+    },
+    {
+      "sourcePath": "mod/nested/a.ini",
+      "sourceKind": "unit",
+      "sourceName": "A",
+      "kind": "inherits",
+      "targetPath": "mod/公共.template",
+      "targetKind": "unit",
+      "targetName": "Shared",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/nested/b.ini",
+      "sourceKind": "unit",
+      "sourceName": "B",
+      "kind": "inherits",
+      "targetPath": "mod/公共.template",
+      "targetKind": "unit",
+      "targetName": "Shared",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/nested/a.ini",
+      "sourceKind": "unit",
+      "sourceName": "A",
+      "kind": "inherits",
+      "targetPath": "mod/base.template",
+      "targetKind": "unit",
+      "targetName": "BaseUnit",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/公共.template",
+      "sourceKind": "action",
+      "sourceName": "child",
+      "kind": "references",
+      "targetPath": "mod/公共.template",
+      "targetKind": "action",
+      "targetName": "start",
+      "originalKey": "@copyFromSection"
+    },
+    {
+      "sourcePath": "mod/公共.template",
+      "sourceKind": "leg",
+      "sourceName": "2",
+      "kind": "inherits",
+      "targetPath": "mod/公共.template",
+      "targetKind": "leg",
+      "targetName": "1",
+      "originalKey": "copyFrom"
+    },
+    {
+      "sourcePath": "mod/outside.ini",
+      "sourceKind": "unit",
+      "sourceName": "missing.ini",
+      "kind": "references",
+      "targetPath": "mod/tank.ini",
+      "targetKind": "unit",
+      "targetName": "Tank",
+      "originalKey": "unitsSpawnedOnDeath"
+    }
+  ]
+}

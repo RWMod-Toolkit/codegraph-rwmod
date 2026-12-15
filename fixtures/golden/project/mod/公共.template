@@ -1,0 +1,17 @@
+[core]
+name: Shared
+maxHp: 70
+[hiddenAction_start]
+autoTriggerOnEvent: created
+text: default
+[hiddenAction_child]
+@copyFromSection: hiddenAction_start
+text: child
+[action_start]
+text: visible
+[leg_1]
+x: 3
+[leg_2]
+copyFrom: 1
+[turret_1]
+x: 8

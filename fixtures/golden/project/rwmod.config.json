@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectId": "codegraph-rwmod-golden",
+  "projectType": "mod",
+  "target": {
+    "primary": {
+      "version": "1.15",
+      "channel": "stable"
+    },
+    "compatibility": []
+  },
+  "modRoot": "mod",
+  "configExtensions": [
+    ".ini",
+    ".template"
+  ],
+  "customExtensions": [],
+  "assetExtensions": [
+    ".svg"
+  ],
+  "permissions": {
+    "write": true
+  },
+  "simulator": {
+    "mods": [],
+    "defaultMap": "maps/skirmish/[p2]Small_Island (2p).tmx",
+    "seed": 1,
+    "logQuotaBytes": 2147483648
+  },
+  "packing": {
+    "include": [
+      "**/*"
+    ],
+    "exclude": [
+      ".rwmod/**",
+      ".git/**",
+      "**/*.bak",
+      "codegraph.json",
+      "skip/**"
+    ],
+    "fixedTimestamp": "1980-01-01T00:00:00.000Z",
+    "outputName": "codegraph-rwmod-golden.zip"
+  }
+}

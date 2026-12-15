@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "toolchain": {
+    "treeSitterCli": "0.25.10",
+    "webTreeSitter": "0.25.10",
+    "emscripten": "4.0.10"
+  },
+  "files": {
+    "grammar.js": {
+      "bytes": 4817,
+      "sha256": "b2441a2cf9cb2150da58997c62551e83aa36905b9f7a509fb32ff06ae87e56d9"
+    },
+    "src/grammar.json": {
+      "bytes": 27244,
+      "sha256": "0cc81e19871f0eeb55dc520eee9dba5397f2f34621e8d76b74aac74f23171c5b"
+    },
+    "src/node-types.json": {
+      "bytes": 7160,
+      "sha256": "5786c100046b4c254909e522c5740e686880dd5cf477394efe8fde8a9acdaa84"
+    },
+    "src/parser.c": {
+      "bytes": 325460,
+      "sha256": "f1956f8138b6f60183c34c5e94b0cf7ccb540281340a551c2eae483b03c64d06"
+    },
+    "src/tree_sitter/alloc.h": {
+      "bytes": 985,
+      "sha256": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+    },
+    "src/tree_sitter/array.h": {
+      "bytes": 10431,
+      "sha256": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+    },
+    "src/tree_sitter/parser.h": {
+      "bytes": 7624,
+      "sha256": "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"
+    },
+    "tree-sitter-rwmod.wasm": {
+      "bytes": 148824,
+      "sha256": "a0c7b3e24479c375b515177537153f8bfed49369aa29546be5930510a885b577"
+    }
+  }
+}

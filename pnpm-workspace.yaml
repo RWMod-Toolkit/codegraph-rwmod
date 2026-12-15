@@ -1,0 +1,5 @@
+packages:
+  - "tree-sitter-rwmod"
+
+allowBuilds:
+  tree-sitter-cli: true

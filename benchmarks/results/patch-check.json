@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseline": "dfccdf62547fcd76d343344d823a0e1998d3a89f",
+  "patchPath": "patches/0001-codegraph-v1.6.0-rwmod.patch",
+  "patchSha256": "39fe51989fd0f26ba0f8560e846364c3c4782958721ef9d5867f7de362433c3d",
+  "applyCheck": true,
+  "diffCheck": true,
+  "sourceMatchesPatch": true,
+  "spreadsheetExcluded": true,
+  "build": true,
+  "rwmodTests": true,
+  "quality": {
+    "schemaVersion": "1.0.0",
+    "fixture": "fixtures/golden/project",
+    "counts": {
+      "expected": 30,
+      "predicted": 30,
+      "matched": 30
+    },
+    "precision": 1,
+    "recall": 1,
+    "thresholds": {
+      "precision": 1,
+      "recall": 1
+    },
+    "passed": true,
+    "missing": [],
+    "unexpected": []
+  },
+  "passed": true
+}

@@ -1,0 +1,35 @@
+{
+  "name": "tree-sitter-rwmod",
+  "version": "0.1.0",
+  "description": "RWMod（Luke 语）的 tree-sitter 文法",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "files": [
+    "generated-checksums.json",
+    "grammar.js",
+    "queries",
+    "src",
+    "tree-sitter.json",
+    "tree-sitter-rwmod.wasm"
+  ],
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "typecheck": "node -c grammar.js",
+    "test": "node scripts/verify-wasm.cjs",
+    "test:native": "tree-sitter test",
+    "build": "node scripts/verify-generated.cjs && node scripts/verify-wasm.cjs",
+    "build:wasm": "tree-sitter generate && tree-sitter build --wasm -o tree-sitter-rwmod.wasm && node scripts/strip-wasm-debug.cjs && node scripts/verify-generated.cjs --write && node scripts/verify-wasm.cjs",
+    "checksums:update": "node scripts/verify-generated.cjs --write",
+    "clean": "node scripts/clean.cjs"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "0.25.10",
+    "web-tree-sitter": "0.25.10"
+  },
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
+  "rwmodToolchain": {
+    "emscripten": "4.0.10"
+  }
+}

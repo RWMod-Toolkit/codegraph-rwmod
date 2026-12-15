@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0.0",
+  "generated": {
+    "configFiles": 2000,
+    "assets": 20000,
+    "totalFiles": 22001
+  },
+  "measurements": {
+    "coldIndexMs": 19201.1573,
+    "singleFileIncrementalMs": 707.696600000003,
+    "queryP95Ms": 0.7384999999994761,
+    "peakRssMiB": 387.96875,
+    "indexedFiles": 22001,
+    "nodes": 46003,
+    "edges": 28002
+  },
+  "thresholds": {
+    "coldIndexMs": 45000,
+    "singleFileIncrementalMs": 3000,
+    "queryP95Ms": 500,
+    "peakRssMiB": 1536
+  },
+  "checks": {
+    "fileCount": true,
+    "coldIndex": true,
+    "singleFileIncremental": true,
+    "queryP95": true,
+    "peakMemory": true,
+    "changedOneFile": true
+  },
+  "passed": true,
+  "environment": {
+    "node": "v22.17.1",
+    "platform": "win32",
+    "arch": "x64"
+  }
+}

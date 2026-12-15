@@ -1,0 +1,422 @@
+[
+  {
+    "type": "asset_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "blank_line",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "comment",
+    "named": true,
+    "fields": {
+      "marker": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "comment_marker",
+            "named": true
+          }
+        ]
+      },
+      "text": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "comment_text",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "comment_marker",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "comment_text",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "inheritance_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "inline_comment",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "comment_marker",
+          "named": true
+        },
+        {
+          "type": "comment_text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "memory_key",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "memory_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "message_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "property",
+    "named": true,
+    "fields": {
+      "key": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "asset_key",
+            "named": true
+          },
+          {
+            "type": "directive_key",
+            "named": true
+          },
+          {
+            "type": "inheritance_key",
+            "named": true
+          },
+          {
+            "type": "memory_key",
+            "named": true
+          },
+          {
+            "type": "message_key",
+            "named": true
+          },
+          {
+            "type": "property_key",
+            "named": true
+          },
+          {
+            "type": "reference_key",
+            "named": true
+          },
+          {
+            "type": "tag_key",
+            "named": true
+          }
+        ]
+      },
+      "separator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "separator",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "asset_value",
+            "named": true
+          },
+          {
+            "type": "inheritance_value",
+            "named": true
+          },
+          {
+            "type": "memory_value",
+            "named": true
+          },
+          {
+            "type": "message_value",
+            "named": true
+          },
+          {
+            "type": "reference_value",
+            "named": true
+          },
+          {
+            "type": "tag_value",
+            "named": true
+          },
+          {
+            "type": "value",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "raw_value",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "reference_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "section",
+    "named": true,
+    "fields": {
+      "comment": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "inline_comment",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "section_name",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "separator",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "colon_separator",
+          "named": true
+        },
+        {
+          "type": "equals_separator",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "source_file",
+    "named": true,
+    "root": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "blank_line",
+          "named": true
+        },
+        {
+          "type": "bom",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "property",
+          "named": true
+        },
+        {
+          "type": "section",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tag_value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "multiline_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "value",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "logic_boolean",
+          "named": true
+        },
+        {
+          "type": "multiline_value",
+          "named": true
+        },
+        {
+          "type": "raw_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "#",
+    "named": false
+  },
+  {
+    "type": "//",
+    "named": false
+  },
+  {
+    "type": ";",
+    "named": false
+  },
+  {
+    "type": "[",
+    "named": false
+  },
+  {
+    "type": "]",
+    "named": false
+  },
+  {
+    "type": "asset_key",
+    "named": true
+  },
+  {
+    "type": "bom",
+    "named": true
+  },
+  {
+    "type": "colon_separator",
+    "named": true
+  },
+  {
+    "type": "directive_key",
+    "named": true
+  },
+  {
+    "type": "equals_separator",
+    "named": true
+  },
+  {
+    "type": "inheritance_key",
+    "named": true
+  },
+  {
+    "type": "logic_boolean",
+    "named": true
+  },
+  {
+    "type": "message_key",
+    "named": true
+  },
+  {
+    "type": "multiline_value",
+    "named": true
+  },
+  {
+    "type": "property_key",
+    "named": true
+  },
+  {
+    "type": "reference_key",
+    "named": true
+  },
+  {
+    "type": "section_name",
+    "named": true
+  },
+  {
+    "type": "tag_key",
+    "named": true
+  }
+]

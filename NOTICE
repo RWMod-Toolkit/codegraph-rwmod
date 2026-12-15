@@ -1,0 +1,5 @@
+codegraph-rwmod
+Copyright 2026 codegraph-rwmod contributors
+
+RWMod 的 Tree-sitter 文法采用 Apache-2.0，许可正文见 tree-sitter-rwmod/LICENSE，发行包随文法 WASM 提供。
+本仓库提供针对 CodeGraph 的补丁。包含上游运行文件的发行包应一并保留 CodeGraph 的版权声明与 MIT 许可证。

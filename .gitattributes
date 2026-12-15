@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.wasm binary
+*.png binary
+*.patch -whitespace

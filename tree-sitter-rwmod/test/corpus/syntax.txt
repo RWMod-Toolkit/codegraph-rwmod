@@ -1,0 +1,137 @@
+==================
+完整语法
+==================
+
+; comment
+[core]
+copyFrom: base.template
+name = Scout
+image: art/scout.png
+tags: light, scout
+defineUnitMemory: ammo:number
+@memory AI加强:float
+canAttackCondition: if self.hp(greaterThan=0)
+
+---
+
+(source_file
+  (blank_line)
+  (comment
+    (comment_marker)
+    (comment_text))
+  (section
+    (section_name))
+  (property
+    (inheritance_key)
+    (separator
+      (colon_separator))
+    (inheritance_value))
+  (property
+    (property_key)
+    (separator
+      (equals_separator))
+    (value
+      (raw_value)))
+  (property
+    (asset_key)
+    (separator
+      (colon_separator))
+    (asset_value))
+  (property
+    (tag_key)
+    (separator
+      (colon_separator))
+    (tag_value))
+  (property
+    (memory_key)
+    (separator
+      (colon_separator))
+    (memory_value))
+  (property
+    (memory_key)
+    (separator
+      (colon_separator))
+    (memory_value))
+  (property
+    (property_key)
+    (separator
+      (colon_separator))
+    (value
+      (logic_boolean))))
+
+==================
+错误恢复
+==================
+
+[core
+broken line
+[core]
+name: Recovered
+
+---
+
+(source_file
+  (blank_line)
+  (ERROR
+    (section_name)
+    (property_key)
+    (property_key))
+  (blank_line)
+  (section
+    (section_name))
+  (property
+    (property_key)
+    (separator
+      (colon_separator))
+    (value
+      (raw_value))))
+
+==================
+命名指令与三引号属性
+==================
+
+[core]
+@define baseDamage: 40
+@global scaledDamage = ${baseDamage}
+defineUnitMemory:"""
+number ammo,
+unit target
+"""
+[hiddenAction_tick]
+setUnitMemory:"""
+ammo=memory.ammo+1,
+target=memory.target
+"""
+
+---
+
+(source_file
+  (blank_line)
+  (section
+    (section_name))
+  (property
+    (directive_key)
+    (separator
+      (colon_separator))
+    (value
+      (raw_value)))
+  (property
+    (directive_key)
+    (separator
+      (equals_separator))
+    (value
+      (raw_value)))
+  (property
+    (memory_key)
+    (separator
+      (colon_separator))
+    (memory_value
+      (multiline_value)))
+  (section
+    (section_name))
+  (property
+    (memory_key)
+    (separator
+      (colon_separator))
+    (memory_value
+      (multiline_value))))

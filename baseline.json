@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "repository": "https://github.com/colbymchenry/codegraph.git",
+  "tag": "v1.6.7",
+  "commit": "1dd70eb2f9987e2110f8962557f467f6107a94ae",
+  "languageId": "rwmod",
+  "displayAlias": "Luke",
+  "grammarAbi": 15
+}

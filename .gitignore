@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+.rwmod/
+
+# CodeGraph 上游只作为本地验证缓存
+upstream/
+benchmarks/cache/
+/.cache/
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
