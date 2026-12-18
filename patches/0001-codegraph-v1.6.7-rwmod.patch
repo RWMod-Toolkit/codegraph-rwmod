@@ -20,9 +20,9 @@ Content-Transfer-Encoding: 8bit
  codegraph-kernel/src/lib.rs                   |    2 +
  codegraph-kernel/src/rwmod.rs                 | 1156 ++
  package.json                                  |    1 -
- src/bin/codegraph.ts                          |   20 +-
+ src/bin/codegraph.ts                          |   27 +-
  src/db/migrations.ts                          |   35 +-
- src/db/queries.ts                             |  384 +-
+ src/db/queries.ts                             |  407 +-
  src/db/schema.sql                             |    7 +
  src/extraction/extraction-version.ts          |    2 +-
  src/extraction/grammars.ts                    |   14 +-
@@ -38,19 +38,19 @@ Content-Transfer-Encoding: 8bit
  src/extraction/tree-sitter.ts                 |    9 +-
  src/extraction/wasm/tree-sitter-rwmod.wasm    |  Bin 0 -> 148824 bytes
  src/graph/file-drift.ts                       |    5 +-
- src/index.ts                                  |   23 +-
+ src/index.ts                                  |   27 +-
  src/mcp/tools.ts                              |   19 +
  src/project-config.ts                         |    7 +-
- src/resolution/index.ts                       |   19 +
+ src/resolution/index.ts                       |   40 +
  src/resolution/resurrect-ref.ts               |    5 +
- src/resolution/rwmod-resolver.ts              |  211 +
+ src/resolution/rwmod-resolver.ts              |  221 +
  src/resolution/types.ts                       |    4 +-
- src/rwmod-inheritance.ts                      |  306 +
+ src/rwmod-inheritance.ts                      |  365 +
  src/rwmod-project.ts                          |  233 +
  src/sync/watcher.ts                           |    3 +-
  src/types.ts                                  |   30 +
  src/ui-server/api/steps.ts                    |   16 +-
- 42 files changed, 13054 insertions(+), 236 deletions(-)
+ 42 files changed, 13176 insertions(+), 238 deletions(-)
  create mode 100644 codegraph-kernel/grammars/rwmod/parser.c
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/alloc.h
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/array.h
@@ -11353,10 +11353,10 @@ index c3d5df441b4eb3f323e54854adcf219f4473dcfd..7e49477b4db7010a7fadcc7f68b9de38
    ],
    "workspaces": [
 diff --git a/src/bin/codegraph.ts b/src/bin/codegraph.ts
-index 3fa647857368788b08ce46f5c5856fd67dda0200..bb31c351ac010d83c41f2e79c33560216c5c6d56 100644
+index 3fa647857368788b08ce46f5c5856fd67dda0200..fb7f96645199adaad8d6ce3424f1f18c0c295a10 100644
 --- a/src/bin/codegraph.ts
 +++ b/src/bin/codegraph.ts
-@@ -1572,6 +1572,22 @@ program
+@@ -1572,6 +1572,29 @@ program
      }
    });
  
@@ -11365,10 +11365,17 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..bb31c351ac010d83c41f2e79c3356021
 +  .description('查询模组源码的继承顺序、消费入口、覆盖、跳过与未解析关系')
 +  .option('-p, --path <path>', '索引根目录')
 +  .option('--section <section>', '只展开指定完整节名')
++  .option('--compact', '仅列出文件继承，使用行首编号引用父文件')
 +  .option('-j, --json', '输出 JSON')
-+  .action(async (file: string, options: { path?: string; section?: string; json?: boolean }) => {
++  .action(async (file: string, options: { path?: string; section?: string; compact?: boolean; json?: boolean }) => {
 +    const cg = await openIndexToRead(resolveProjectPath(options.path));
 +    try {
++      if (options.compact) {
++        if (options.section !== undefined) throw new Error('--compact 只查询文件继承，不能与 --section 同用');
++        const trace = cg.rwmodFileGraph().trace(file);
++        console.log(options.json ? JSON.stringify(trace) : trace.text);
++        return;
++      }
 +      const result = cg.rwmodInheritance().inspect(file, options.section);
 +      console.log(JSON.stringify(result, null, options.json ? undefined : 2));
 +    } finally {
@@ -11379,7 +11386,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..bb31c351ac010d83c41f2e79c3356021
  /**
   * codegraph query <search>
   */
-@@ -1581,8 +1597,9 @@ program
+@@ -1581,8 +1604,9 @@ program
    .option('-p, --path <path>', 'Project path')
    .option('-l, --limit <number>', 'Maximum results', '10')
    .option('-k, --kind <kind>', 'Filter by node kind (function, class, etc.)')
@@ -11390,7 +11397,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..bb31c351ac010d83c41f2e79c3356021
      const projectPath = resolveProjectPath(options.path);
  
      try {
-@@ -1598,6 +1615,7 @@ program
+@@ -1598,6 +1622,7 @@ program
          // Fetch one extra row so the CLI can report a cut without changing the
          // long-standing bare-array contract of `query --json` (#1639).
          limit: limit + 1,
@@ -11452,7 +11459,7 @@ index 4a7df54a5a861d32ef2b4687cb41f2c4f720e969..a414c493433cb1f1cdbce52d706f9bb1
  
  /**
 diff --git a/src/db/queries.ts b/src/db/queries.ts
-index e862027dece54303eab8c76a912c4ad47228e618..eb92bef3c4ab57f4acb3e4bd76576d65576156db 100644
+index e862027dece54303eab8c76a912c4ad47228e618..2b06ba25d60a931cdd443157e288602503a7a2d4 100644
 --- a/src/db/queries.ts
 +++ b/src/db/queries.ts
 @@ -5,6 +5,7 @@
@@ -12359,6 +12366,24 @@ index e862027dece54303eab8c76a912c4ad47228e618..eb92bef3c4ab57f4acb3e4bd76576d65
    }
  
    /**
+@@ -5790,7 +5787,7 @@ export class QueryBuilder {
+    * stamp and are left alone.
+    */
+   getResolutionEdgesBySourceLanguage(
+-    language: Language
++    language: Language, referencesOnly = false
+   ): Array<Edge & { edgeId: number; sourceFilePath: string; sourceLanguage: Language }> {
+     const rows = this.db
+       .prepare(
+@@ -5798,7 +5795,7 @@ export class QueryBuilder {
+            FROM edges e
+            JOIN nodes src ON src.id = e.source
+           WHERE src.language = ?
+-            AND e.kind != 'contains'
++            AND ${referencesOnly ? "e.kind = 'references'" : "e.kind != 'contains'"}
+             AND (e.provenance IS NULL OR e.provenance != 'heuristic')`
+       )
+       .all(language) as Array<EdgeRow & { source_file_path: string; source_language: Language }>;
 @@ -6100,17 +6097,7 @@ export class QueryBuilder {
          .all(...chunk) as UnresolvedRefRow[];
        for (const row of chunkRows) rows.push(row);
@@ -12378,10 +12403,29 @@ index e862027dece54303eab8c76a912c4ad47228e618..eb92bef3c4ab57f4acb3e4bd76576d65
    }
  
    /**
-@@ -6133,6 +6120,35 @@ export class QueryBuilder {
+@@ -6133,6 +6120,54 @@ export class QueryBuilder {
        .all(filePath, ...kinds, ...targetKinds, filePath) as Array<{ file_path: string }>).map((r) => r.file_path);
    }
  
++  // 别名及继承目标的改变无法靠按名称重试发现，素材、标签等无关失败项无需重扫。
++  retryRwmodScopedReferences(): void {
++    this.db.prepare(`UPDATE unresolved_refs SET status='pending'
++      WHERE status='failed' AND language='rwmod' AND reference_kind='references'
++        AND json_extract(candidates, '$[0]') IN ('kind:unit','kind:effect','kind:projectile','kind:turret')`).run();
++  }
++
++  /** 只读取文件级父项，保留没有父项的入口，不加载节点属性和其他种类的边。 */
++  rwmodFileParents() {
++    return this.db.prepare(`
++      SELECT n.file_path AS file, json_extract(e.metadata,'$.originalKey') AS key,
++             json_extract(e.metadata,'$.targetPath') AS target
++      FROM nodes n LEFT JOIN edges e ON e.source=n.id AND e.kind='inherits'
++        AND json_extract(e.metadata,'$.kind') IN ('file','directory')
++      WHERE n.kind='unit' AND n.language='rwmod'
++      ORDER BY n.id,e.line,json_extract(e.metadata,'$.ordinal')
++    `).all() as { file: string; key: string | null; target: string | null }[];
++  }
++
 +  /** 只解码节上的属性，实体只需反查完整节名。 */
 +  rwmodDeclarations(): Node[] {
 +    if (!this.hasSchema('node_metadata')) return [];
@@ -12440,7 +12484,7 @@ index 6f9f7900bdedd465ccb0371170014bb8307a730c..c206b18b9f30982a48013847cc8877b3
      language TEXT NOT NULL DEFAULT 'unknown',
      status TEXT NOT NULL DEFAULT 'pending',
 diff --git a/src/extraction/extraction-version.ts b/src/extraction/extraction-version.ts
-index d121d3d0b1bfd3fbab80f19395b4f1dd9d7e35c4..4b26be45eccd8efac13e741582289a8ef9f20dfb 100644
+index d121d3d0b1bfd3fbab80f19395b4f1dd9d7e35c4..fb1964e90cbc6ab37bf54a616c9a82cdf13c9d0f 100644
 --- a/src/extraction/extraction-version.ts
 +++ b/src/extraction/extraction-version.ts
 @@ -21,4 +21,4 @@
@@ -12448,7 +12492,7 @@ index d121d3d0b1bfd3fbab80f19395b4f1dd9d7e35c4..4b26be45eccd8efac13e741582289a8e
   * in the product is load-bearing").
   */
 -export const EXTRACTION_VERSION = 30;
-+export const EXTRACTION_VERSION = 33;
++export const EXTRACTION_VERSION = 34;
 diff --git a/src/extraction/grammars.ts b/src/extraction/grammars.ts
 index ca917e86aafa02a4b73cee8f179c2ef0837f6d50..5e72d4def8306c25eff2c00cfadebef76f985c6d 100644
 --- a/src/extraction/grammars.ts
@@ -13999,14 +14043,14 @@ index 373de916f80e0052aeced65034ea2de5436008b0..2806c452afe52209c22bdf2a66d1ff21
    } catch {
      return 'unknown';
 diff --git a/src/index.ts b/src/index.ts
-index c81cefd9147efe8429ecc603cd5bbeb58f853f43..f6c3e7cfa49cfa68f46d910b9f7e0cf449bdbce8 100644
+index c81cefd9147efe8429ecc603cd5bbeb58f853f43..339dd088e303c1a75974da235626326d1c5d3db3 100644
 --- a/src/index.ts
 +++ b/src/index.ts
 @@ -33,6 +33,7 @@ import {
  import { DatabaseConnection, getDatabasePath, removeDatabaseFiles } from './db';
  import { WalCheckpointValve, resolveWalValveMb } from './db/wal-valve';
  import { logWarn } from './errors';
-+import { RwmodInheritance } from './rwmod-inheritance';
++import { RwmodFileGraph, RwmodInheritance } from './rwmod-inheritance';
  import { QueryBuilder, type DeprioritizedPathMatcher, type ObjectMemberScanBudget } from './db/queries';
  import { importPathKeys, moduleReferenceKeys } from './db/reference-tail';
  import {
@@ -14017,19 +14061,23 @@ index c81cefd9147efe8429ecc603cd5bbeb58f853f43..f6c3e7cfa49cfa68f46d910b9f7e0cf4
 -        return await this.orchestrator.indexFiles(filePaths).finally(() => this.resolver.clearCaches());
 +        const result = await this.orchestrator.indexFiles(filePaths).finally(() => this.resolver.clearCaches());
 +        if (result.filesIndexed && this.queries.hasFilesOfLanguage('rwmod')) {
-+          this.queries.reconcileRwmodInheritance(this.rwmodInheritance().edges());
++          this.resolver.refreshRwmodScope();
 +        }
 +        return result;
        } finally {
          this.fileLock.release();
        }
-@@ -3025,11 +3030,19 @@ export class CodeGraph {
+@@ -3025,11 +3030,23 @@ export class CodeGraph {
    // Edge Operations
    // ===========================================================================
  
 -  /**
 -   * Get outgoing edges from a node
 -   */
++  rwmodFileGraph(): RwmodFileGraph {
++    return new RwmodFileGraph(this.queries);
++  }
++
 +  /** 一次调用可复用同一只读快照查询多个消费者，sync 后重新获取。 */
 +  rwmodInheritance(): RwmodInheritance {
 +    return new RwmodInheritance(this.projectRoot, this.queries);
@@ -14124,7 +14172,7 @@ index 3d67e676211a06a45f74cac13ee170498fb38a41..9762e589dc1ce4eab6b24a77ff898e60
  
  /**
 diff --git a/src/resolution/index.ts b/src/resolution/index.ts
-index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bbc5a03bd0 100644
+index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..bb0be6da2fafb92c46436663d6bfa9b5989970cb 100644
 --- a/src/resolution/index.ts
 +++ b/src/resolution/index.ts
 @@ -78,6 +78,8 @@ import { lexicalPathWithinRoot } from '../utils';
@@ -14136,16 +14184,30 @@ index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bb
  import { LRUCache } from './lru-cache';
  import { isTestPath } from '../search/query-utils';
  import { JS_BUILT_INS } from './js-builtins';
-@@ -653,6 +655,9 @@ export class ReferenceResolver {
-    */
+@@ -455,6 +457,7 @@ export class ReferenceResolver {
+   private projectRoot: string;
+   private queries: QueryBuilder;
+   private context: ResolutionContext;
++  private rwmodScope?: RwmodInheritance;
+   private frameworks: FrameworkResolver[] = [];
+   /** `frameworks` narrowed to those that resolve each reference language (see getResolvingFrameworks). */
+   private frameworksByLanguage = new Map<Language, FrameworkResolver[]>();
+@@ -654,6 +657,7 @@ export class ReferenceResolver {
    runPostExtract(): number {
      let updated = 0;
-+    if (this.queries.hasFilesOfLanguage('rwmod')) {
-+      this.queries.reconcileRwmodInheritance(new RwmodInheritance(this.projectRoot, this.queries).edges());
-+    }
      this.clearCaches();
++    if (this.queries.hasFilesOfLanguage('rwmod')) this.refreshRwmodScope();
      for (const fw of this.frameworks) {
        if (!fw.postExtract) continue;
+       try {
+@@ -826,6 +830,7 @@ export class ReferenceResolver {
+    * Clear internal caches
+    */
+   clearCaches(): void {
++    this.rwmodScope = undefined;
+     this.mocklessContext = null;
+     this.mocklessBase = null;
+     this.manualMocks = undefined;
 @@ -872,6 +877,7 @@ export class ReferenceResolver {
      if (this.context) {
        clearImportResolverMemos(this.context);
@@ -14163,17 +14225,39 @@ index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bb
        rowId: ref.rowId,
      }));
  
-@@ -1707,6 +1715,9 @@ export class ReferenceResolver {
+@@ -1706,7 +1714,31 @@ export class ReferenceResolver {
+     return new Set(kept.map(keyOf)).size <= ceiling ? resolvable(load(kept)) : null;
    }
  
++  /** 别名、父文件或同名声明改变后，未修改的引用文件也可能需要重新绑定。 */
++  refreshRwmodScope(): void {
++    this.rwmodScope = new RwmodInheritance(this.projectRoot, this.queries);
++    this.queries.reconcileRwmodInheritance(this.rwmodScope.edges());
++    const ids: number[] = [], refs: UnresolvedRef[] = [];
++    for (const edge of this.queries.getResolutionEdgesBySourceLanguage('rwmod', true)) {
++      if (!edge.metadata?.refName) continue;
++      const original = resurrectRefFromDroppedEdge(edge);
++      if (!original?.candidates?.some(c => /^kind:(unit|effect|projectile|turret)$/.test(c))) continue;
++      const ref = { ...original, filePath: edge.sourceFilePath, language: edge.sourceLanguage };
++      if (this.resolveOne(ref)?.targetNodeId === edge.target) continue;
++      ids.push(edge.edgeId);
++      refs.push(ref);
++    }
++    if (ids.length) this.queries.replaceResolutionEdgesWithUnresolvedRefs(ids, refs);
++    this.queries.retryRwmodScopedReferences();
++  }
++
    resolveOne(ref: UnresolvedRef): ResolvedRef | null {
 +    // RWMod 引用的目标只由模组规则决定，避免未解析的属性落入通用模糊匹配。
-+    if (ref.language === 'rwmod') return resolveRwmodReference(ref, this.context);
++    if (ref.language === 'rwmod') {
++      this.rwmodScope ??= new RwmodInheritance(this.projectRoot, this.queries);
++      return resolveRwmodReference(ref, this.context, this.rwmodScope);
++    }
 +
      // Production code is resolved as if the project's manual mocks were not
      // indexed (see mocklessContextFor), and code outside the named class
      // expressions as if their classes were not (classExpressionFreeContextFor);
-@@ -2399,6 +2410,7 @@ export class ReferenceResolver {
+@@ -2399,6 +2431,7 @@ export class ReferenceResolver {
          line: ref.original.line,
          column: ref.original.column,
          metadata: {
@@ -14181,7 +14265,7 @@ index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bb
            ...(t.metadata ?? {}),
            confidence: ref.confidence,
            resolvedBy: ref.resolvedBy,
-@@ -2413,6 +2425,9 @@ export class ReferenceResolver {
+@@ -2413,6 +2446,9 @@ export class ReferenceResolver {
            // wrong rebind; edges without refName (pre-#1240, synthesized) are
            // deliberately NOT resurrected for the same reason.
            refName: ref.original.referenceName,
@@ -14191,7 +14275,7 @@ index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bb
            ...(ref.original.referenceKind !== kind ? { refKind: ref.original.referenceKind } : {}),
            // Uniform marker for function-as-value edges (#756), regardless of
            // which strategy resolved them (import vs matchFunctionRef) — lets
-@@ -2720,6 +2735,8 @@ export class ReferenceResolver {
+@@ -2720,6 +2756,8 @@ export class ReferenceResolver {
          column: raw.column,
          filePath: raw.filePath || this.getFilePathFromNodeId(raw.fromNodeId),
          language: raw.language || this.getLanguageFromNodeId(raw.fromNodeId),
@@ -14200,7 +14284,7 @@ index 6ed6882f1ba5a6d066ee0dfc91939e779fac03d5..54817b352e23b5ac9829ceabdc6f84bb
          rowId: raw.rowId,
        };
        const result = this.resolveOneTimed(ref);
-@@ -2840,6 +2857,8 @@ export class ReferenceResolver {
+@@ -2840,6 +2878,8 @@ export class ReferenceResolver {
          column: raw.column,
          filePath: raw.filePath || this.getFilePathFromNodeId(raw.fromNodeId),
          language: raw.language || this.getLanguageFromNodeId(raw.fromNodeId),
@@ -14233,11 +14317,12 @@ index 52cb8bc4de452cb2b3243c884b0f214769a8384f..5a39c61e8b2969bcf5488e6b9523d45c
  }
 diff --git a/src/resolution/rwmod-resolver.ts b/src/resolution/rwmod-resolver.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..c33a4b64b4198cfbe370387eb24f63434e9a4da5
+index 0000000000000000000000000000000000000000..76d90543146b0b545c7e74af48433d98752ba058
 --- /dev/null
 +++ b/src/resolution/rwmod-resolver.ts
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,221 @@
 +import * as path from 'path';
++import type { RwmodInheritance } from '../rwmod-inheritance';
 +import type { Node, NodeKind } from '../types';
 +import { isRwmodInheritance, loadRwmodProjectSettings } from '../rwmod-project';
 +import type { ResolutionContext, ResolvedRef, UnresolvedRef } from './types';
@@ -14390,12 +14475,21 @@ index 0000000000000000000000000000000000000000..c33a4b64b4198cfbe370387eb24f6343
 +  return [...pool].sort((a, b) => a.filePath.localeCompare(b.filePath, 'en') || a.startLine - b.startLine)[0]!;
 +}
 +
-+function chooseNamedNode(ref: UnresolvedRef, context: ResolutionContext): Node | null {
++function chooseNamedNode(ref: UnresolvedRef, context: ResolutionContext, scope: RwmodInheritance): Node | null {
 +  const kind = hintedKind(ref);
 +  for (const name of hintedNames(ref)) {
 +    let candidates = context.getNodesByName(name);
 +    if (candidates.length === 0) candidates = context.getNodesByLowerName(name.toLowerCase());
 +    candidates = candidates.filter((node) => node.language === 'rwmod' && (!kind || node.kind === kind));
++    if (kind === 'unit' && !candidates.length) {
++      const alias = scope.unitAlias(name);
++      if (alias) return alias;
++    }
++    if (kind === 'effect' || kind === 'turret' || kind === 'projectile') {
++      const target = scope.scopedTarget(ref.filePath, candidates);
++      if (target) return target;
++      continue;
++    }
 +    const sameFile = candidates.filter((node) => node.filePath === ref.filePath);
 +    if (sameFile.length === 1) return sameFile[0]!;
 +    if (sameFile.length > 1) {
@@ -14420,7 +14514,7 @@ index 0000000000000000000000000000000000000000..c33a4b64b4198cfbe370387eb24f6343
 +  };
 +}
 +
-+export function resolveRwmodReference(ref: UnresolvedRef, context: ResolutionContext): ResolvedRef | null {
++export function resolveRwmodReference(ref: UnresolvedRef, context: ResolutionContext, scope: RwmodInheritance): ResolvedRef | null {
 +  if (ref.language !== 'rwmod') return null;
 +
 +  // 继承需要具体的文件作用域，不能退回全局同名符号。
@@ -14442,7 +14536,7 @@ index 0000000000000000000000000000000000000000..c33a4b64b4198cfbe370387eb24f6343
 +      return !kind || node.kind === kind;
 +    });
 +    if (pathTarget) return resolved(ref, pathTarget, 1);
-+    const target = chooseNamedNode(ref, context);
++    const target = chooseNamedNode(ref, context, scope);
 +    return target ? resolved(ref, target, target.filePath === ref.filePath ? 0.99 : 0.9) : null;
 +  }
 +
@@ -14472,10 +14566,10 @@ index d67c2666bfc4bf083067ed8c9fa049feb22927f8..d6eeae1a7f5dc676179e2200387d749d
     * framework that turns a `calls` ref into a `navigates` edge, for example.
 diff --git a/src/rwmod-inheritance.ts b/src/rwmod-inheritance.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f99f236e8f
+index 0000000000000000000000000000000000000000..02ffa23ebcc7a2f733010ee1ec633b854dfe7a99
 --- /dev/null
 +++ b/src/rwmod-inheritance.ts
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,365 @@
 +import { posix } from 'node:path';
 +import type { Edge, Node } from './types';
 +import type { QueryBuilder } from './db/queries';
@@ -14532,6 +14626,43 @@ index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f9
 +
 +const enabled = (v?: string) => /^(true|1)$/i.test(v ?? '');
 +
++type FileLink = { file: string; key: string; target: string };
++
++/** 批量溯源只读一次文件边。每次同步后重新获取快照。 */
++export class RwmodFileGraph {
++  private readonly parents = new Map<string, FileLink[]>();
++
++  constructor(queries: QueryBuilder) {
++    for (const { file, key, target } of queries.rwmodFileParents()) {
++      const links = this.parents.get(file) ?? [];
++      if (key && target) links.push({ file, key, target });
++      this.parents.set(file, links);
++    }
++  }
++
++  trace(path: string) {
++    const entry = posix.normalize(path.replaceAll('\\', '/'));
++    if (!this.parents.has(entry)) throw new Error('索引中不存在该 RWMod 配置 ' + path);
++    const links: FileLink[] = [], ids = new Map([[entry, 0]]), lines: string[] = [];
++    // 按发现顺序遍历，每个文件只展开一次。保留菱形依赖、循环和同一行的父项顺序。
++    for (const [file, id] of ids) {
++      const groups = new Map<string, number[]>();
++      for (const edge of this.parents.get(file) ?? []) {
++        if (edge.key === '@all-units.template' && file !== entry) continue;
++        links.push({ ...edge });
++        if (!ids.has(edge.target)) ids.set(edge.target, ids.size);
++        const targets = groups.get(edge.key) ?? [];
++        targets.push(ids.get(edge.target)!);
++        groups.set(edge.key, targets);
++      }
++      let text = id + ' ' + JSON.stringify(file);
++      for (const [key, targets] of groups) text += ' ' + key + ' ' + targets.join(',');
++      lines.push(text);
++    }
++    return { links, text: lines.join('\n') };
++  }
++}
++
 +/** 一个索引快照。只保留声明，用户请求具体入口时才展开属性。 */
 +export class RwmodInheritance {
 +  private readonly files = new Map<string, Source>();
@@ -14539,6 +14670,7 @@ index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f9
 +  private readonly root: string;
 +  private readonly consumers = new Map<string, Set<string>>();
 +  private readonly terms = new Map<string, Property[]>();
++  private readonly aliases = new Map<string, Node | null>();
 +  private readonly orders = new Map<string, string[]>();
 +
 +  constructor(projectRoot: string, queries: QueryBuilder) {
@@ -14574,6 +14706,13 @@ index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f9
 +    for (const [file, source] of this.files) {
 +      if (/\.ini$/i.test(file)) source.directory = this.nearest(file);
 +      if (!this.loadable(file)) continue;
++      const core = source.sections.get('core');
++      const names = core && this.terms.get(core.id)?.filter(p => p.key.toLowerCase() === 'altnames').at(-1);
++      if (names) {
++        for (const alias of new Set(splitTopLevelValues(names.value).map(n => n.toLowerCase()))) {
++          this.aliases.set(alias, this.aliases.has(alias) ? null : source.unit);
++        }
++      }
 +      const order = this.order(file, []);
 +      this.orders.set(file, order);
 +      for (const parent of order) {
@@ -14640,14 +14779,25 @@ index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f9
 +    return order.find(file => this.files.get(file)!.sections.has(section));
 +  }
 +
-+  // 仅当相同消费者范围内的声明目标唯一时，才补跨兄弟模板的源码边。
-+  private declaration(link: Link, order: string[]) {
-+    const section = sectionTarget(link);
-+    const local = this.sectionSource(order, section);
++  unitAlias(name: string) {
++    return this.aliases.get(name.toLowerCase()) ?? null;
++  }
++
++  // 声明可来自本文件、父模板或同一入口下的兄弟模板。消费者指向不同目标时保留未解析状态。
++  scopedTarget(file: string, candidates: Node[]) {
++    if (!candidates.length || !this.files.has(file)) return null;
++    const byFile = new Map(candidates.map(n => [n.filePath, n]));
++    const order = this.orders.get(file) ?? this.order(file, []);
++    const target = this.declaration(file, order, p => byFile.has(p));
++    return target ? byFile.get(target) ?? null : null;
++  }
++
++  private declaration(sourcePath: string, order: string[], matches: (file: string) => boolean) {
++    const local = order.find(matches);
 +    if (local) return local;
 +    const candidates = new Set<string>();
-+    for (const consumer of this.consumers.get(link.sourcePath) ?? []) {
-+      const file = this.sectionSource(this.orders.get(consumer)!, section);
++    for (const consumer of this.consumers.get(sourcePath) ?? []) {
++      const file = this.orders.get(consumer)!.find(matches);
 +      if (!file) return undefined;
 +      candidates.add(file);
 +      if (candidates.size > 1) return undefined;
@@ -14686,7 +14836,10 @@ index 0000000000000000000000000000000000000000..c0b5a5288ea2e2552d2251433c9ba1f9
 +      for (const [section, n] of source.sections) {
 +        for (const p of this.terms.get(n.id)!) {
 +          if (!/^@copyFromSection$/i.test(p.key) && !(section !== 'core' && /^copyFrom$/i.test(p.key))) continue;
-+          for (const link of parts(p)) add(link, this.declaration(link, order), sectionTarget(link));
++          for (const link of parts(p)) {
++            const target = sectionTarget(link);
++            add(link, this.declaration(file, order, path => this.files.get(path)!.sections.has(target)), target);
++          }
 +        }
 +      }
 +    }

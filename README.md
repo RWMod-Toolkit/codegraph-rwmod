@@ -130,3 +130,29 @@ node .\upstream\dist\bin\codegraph.js rwmod-inheritance mod/nested/a.ini --path 
 ## 格式边界
 
 `.xls/.xlsx/.xlsm/.xlsb` 不是 RWMod 源码或素材，CodeGraph 即使在恶意配置中看到这些扩展也会拒绝索引。电子表格以后只能由知识语料适配器处理。
+
+### 只查文件继承
+
+想知道修改哪份模板会影响一个单位时，可以先用 `--compact` 读取文件关系。每行开头的编号对应一个文件，`copyFrom` 后的编号按声明顺序列出父文件，`@all-units.template` 指向入口的目录模板。同一路径只显示一次。需要查看节、属性覆盖和未解析项时，去掉 `--compact`。
+
+```powershell
+node .\upstream\dist\bin\codegraph.js rwmod-inheritance mod/nested/a.ini --path ./fixtures/golden/project --compact
+```
+
+批量查询时，复用一份文件关系快照。同步索引后重新获取快照。
+
+```js
+const files = graph.rwmodFileGraph()
+const { text, links } = files.trace("mod/nested/a.ini")
+console.log(text)
+```
+
+`text` 适合直接给 Agent 阅读。`links` 按文件列出 `file`、`key`、`target` 三个字段，保留重复声明和循环边。命令行同时传入 `--compact --json` 可获得这两个字段。这里追踪已解析的静态声明。需要判断重复键最终生效的值时，使用 `graph.rwmodInheritance().inspect(file, section)`。
+
+### 反查别名与同名特效
+
+单位引用优先匹配正式名称，找不到时再匹配可加载单位的唯一 `altNames` 别名。反查时，目标节点给出正式名称，边上的 `metadata.refName` 保留引用处使用的名称。
+
+同名特效、弹体和炮台按引用文件和继承顺序查找。共享模板通过不同使用方指向不同目标时，保留未解析状态。修改别名或继承范围后运行 `sync`，工具会重新核对未改动文件中的相关引用。
+
+从 v0.8.0 升级到包含这些改动的源码版本时，先用新入口执行一次完整的 `index`，再恢复日常增量同步。
