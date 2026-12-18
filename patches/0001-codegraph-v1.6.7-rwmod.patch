@@ -20,7 +20,7 @@ Content-Transfer-Encoding: 8bit
  codegraph-kernel/src/lib.rs                   |    2 +
  codegraph-kernel/src/rwmod.rs                 | 1156 ++
  package.json                                  |    1 -
- src/bin/codegraph.ts                          |   27 +-
+ src/bin/codegraph.ts                          |   66 +-
  src/db/migrations.ts                          |   35 +-
  src/db/queries.ts                             |  407 +-
  src/db/schema.sql                             |    7 +
@@ -45,12 +45,13 @@ Content-Transfer-Encoding: 8bit
  src/resolution/resurrect-ref.ts               |    5 +
  src/resolution/rwmod-resolver.ts              |  221 +
  src/resolution/types.ts                       |    4 +-
+ src/rwmod-batch.ts                            |   94 +
  src/rwmod-inheritance.ts                      |  365 +
  src/rwmod-project.ts                          |  233 +
  src/sync/watcher.ts                           |    3 +-
  src/types.ts                                  |   30 +
  src/ui-server/api/steps.ts                    |   16 +-
- 42 files changed, 13176 insertions(+), 238 deletions(-)
+ 43 files changed, 13289 insertions(+), 258 deletions(-)
  create mode 100644 codegraph-kernel/grammars/rwmod/parser.c
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/alloc.h
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/array.h
@@ -60,6 +61,7 @@ Content-Transfer-Encoding: 8bit
  create mode 100644 src/extraction/rwmod-asset.ts
  create mode 100644 src/extraction/wasm/tree-sitter-rwmod.wasm
  create mode 100644 src/resolution/rwmod-resolver.ts
+ create mode 100644 src/rwmod-batch.ts
  create mode 100644 src/rwmod-inheritance.ts
  create mode 100644 src/rwmod-project.ts
 
@@ -11353,13 +11355,39 @@ index c3d5df441b4eb3f323e54854adcf219f4473dcfd..7e49477b4db7010a7fadcc7f68b9de38
    ],
    "workspaces": [
 diff --git a/src/bin/codegraph.ts b/src/bin/codegraph.ts
-index 3fa647857368788b08ce46f5c5856fd67dda0200..fb7f96645199adaad8d6ce3424f1f18c0c295a10 100644
+index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1deb5b1b1 100644
 --- a/src/bin/codegraph.ts
 +++ b/src/bin/codegraph.ts
-@@ -1572,6 +1572,29 @@ program
+@@ -63,6 +63,7 @@ import { buildNode25BlockBanner, buildNodeTooOldBanner, MIN_NODE_MAJOR } from '.
+ import { installFatalHandlers } from './fatal-handler';
+ import { relaunchWithWasmRuntimeFlagsIfNeeded } from '../extraction/wasm-runtime-flags';
+ import { installCommandSupervision, watchParent } from './command-supervision';
++import { rankedSearch, rwmodBatch } from '../rwmod-batch';
+ import { EXTRACTION_VERSION } from '../extraction/extraction-version';
+ import { MAX_SOURCE_FILE_SIZE_BYTES } from '../file-limits';
+ import { getTelemetry, TELEMETRY_DOCS, recordIndexEvent } from '../telemetry';
+@@ -1572,6 +1573,47 @@ program
      }
    });
  
++program
++  .command('rwmod-batch')
++  .description('从标准输入读取 JSON，增量同步一次后按顺序进行模组检索和源码读取')
++  .requiredOption('-p, --path <path>', '项目根目录')
++  .action(async (options: { path: string }) => {
++    const projectPath = resolveProjectPath(options.path);
++    if (!isInitialized(projectPath)) throw new Error('CodeGraph 项目尚未初始化：' + projectPath);
++    const { assertNoRebuild } = await import('../mcp/writer-lock');
++    assertNoRebuild(projectPath);
++    const { default: CodeGraph } = await loadCodeGraph();
++    const graph = await CodeGraph.open(projectPath);
++    try {
++      console.log(JSON.stringify(await rwmodBatch(graph, projectPath)));
++    } finally {
++      graph.destroy();
++    }
++  });
++
 +program
 +  .command('rwmod-inheritance <file>')
 +  .description('查询模组源码的继承顺序、消费入口、覆盖、跳过与未解析关系')
@@ -11386,7 +11414,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..fb7f96645199adaad8d6ce3424f1f18c
  /**
   * codegraph query <search>
   */
-@@ -1581,8 +1604,9 @@ program
+@@ -1581,8 +1623,9 @@ program
    .option('-p, --path <path>', 'Project path')
    .option('-l, --limit <number>', 'Maximum results', '10')
    .option('-k, --kind <kind>', 'Filter by node kind (function, class, etc.)')
@@ -11397,14 +11425,34 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..fb7f96645199adaad8d6ce3424f1f18c
      const projectPath = resolveProjectPath(options.path);
  
      try {
-@@ -1598,6 +1622,7 @@ program
-         // Fetch one extra row so the CLI can report a cut without changing the
-         // long-standing bare-array contract of `query --json` (#1639).
-         limit: limit + 1,
-+        pathPrefix: options.pathPrefix,
-         kinds: options.kind ? [options.kind as any] : undefined,
-         // As `codegraph_search` does: the fields object literals list by name (#3408).
-         listedMembers: true,
+@@ -1594,26 +1637,7 @@ program
+       const cg = await openIndexToRead(projectPath);
+ 
+       const limit = parseInt(options.limit || '10', 10);
+-      const rawResults = cg.searchNodes(search, {
+-        // Fetch one extra row so the CLI can report a cut without changing the
+-        // long-standing bare-array contract of `query --json` (#1639).
+-        limit: limit + 1,
+-        kinds: options.kind ? [options.kind as any] : undefined,
+-        // As `codegraph_search` does: the fields object literals list by name (#3408).
+-        listedMembers: true,
+-      });
+-
+-      // Mirror the MCP search down-rank so the CLI also surfaces the
+-      // hand-written implementation before protobuf/gRPC scaffolding
+-      // when both share a name. See extraction/generated-detection.ts.
+-      const isGen = cg.generatedFilePredicate(rawResults.map((r) => r.node.filePath));
+-      const rankedResults = [...rawResults].sort((a, b) => {
+-        const aGen = isGen(a.node.filePath) ? 1 : 0;
+-        const bGen = isGen(b.node.filePath) ? 1 : 0;
+-        return aGen - bGen;
+-      });
+-      const truncated = rankedResults.length > limit;
+-      const results = rankedResults.slice(0, limit);
++      const { results, truncated } = rankedSearch(cg, search, limit, options.kind, options.pathPrefix);
+       const truncationMessage = `Results truncated at ${limit}; pass --limit to widen.`;
+ 
+       if (options.json) {
 diff --git a/src/db/migrations.ts b/src/db/migrations.ts
 index 4a7df54a5a861d32ef2b4687cb41f2c4f720e969..a414c493433cb1f1cdbce52d706f9bb101c6d87e 100644
 --- a/src/db/migrations.ts
@@ -14564,6 +14612,106 @@ index d67c2666bfc4bf083067ed8c9fa049feb22927f8..d6eeae1a7f5dc676179e2200387d749d
    /**
     * Edge kind the edge should carry when it is NOT the ref's own kind — a
     * framework that turns a `calls` ref into a `navigates` edge, for example.
+diff --git a/src/rwmod-batch.ts b/src/rwmod-batch.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..2a6429848a0e2881312a30e7111a8c79ac38f488
+--- /dev/null
++++ b/src/rwmod-batch.ts
+@@ -0,0 +1,94 @@
++import * as path from 'node:path';
++import type { CodeGraph } from './index';
++import type { NodeKind } from './types';
++import { isRebuildInProgress } from './mcp/writer-lock';
++
++/** 单条和批量检索采用相同排序与截断规则。 */
++export function rankedSearch(cg: CodeGraph, search: string, limit: number, kind?: string, pathPrefix?: string) {
++  const rows = cg.searchNodes(search, {
++    limit: limit + 1, pathPrefix, kinds: kind ? [kind as NodeKind] : undefined, listedMembers: true,
++  });
++  const generated = cg.generatedFilePredicate(rows.map(r => r.node.filePath));
++  const results = [...rows].sort((a, b) => Number(generated(a.node.filePath)) - Number(generated(b.node.filePath)));
++  return { results: results.slice(0, limit), truncated: results.length > limit };
++}
++
++type Request =
++  | { op: 'query'; query: string; kind?: string; limit: number }
++  | { op: 'read'; name?: string; file?: string; offset: number; limit: number };
++
++function inside(root: string, target: string): string {
++  const relative = path.relative(root, target).replaceAll('\\', '/');
++  if (path.isAbsolute(relative) || relative === '..' || relative.startsWith('../')) {
++    throw new Error('批量查询路径越界');
++  }
++  return relative;
++}
++
++function validate(item: Request, projectPath: string, modRoot: string) {
++  if (!item || !Number.isInteger(item.limit) || item.limit < 1) throw new Error('批量查询条目无效');
++  if (item.op === 'query') {
++    if (typeof item.query !== 'string' || !item.query.trim() || item.query.length > 512 || item.limit > 50 ||
++        (item.kind !== undefined && typeof item.kind !== 'string')) throw new Error('图查询参数无效');
++    return item;
++  }
++  if (item.op !== 'read' || !Number.isInteger(item.offset) || item.offset < 1 || item.limit > 2000 ||
++      (item.name !== undefined && (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 512)) ||
++      (item.file !== undefined && typeof item.file !== 'string') || (!item.name && !item.file)) {
++    throw new Error('图读取参数无效');
++  }
++  if (!item.file) return item;
++  const file = path.resolve(modRoot, item.file.replaceAll('\\', '/'));
++  inside(modRoot, file);
++  return { ...item, file: inside(projectPath, file) };
++}
++
++/** 单进程只同步一次。先核对提取版本和项目边界，整批失败时不返回部分结果。 */
++export async function rwmodBatch(cg: CodeGraph, projectPath: string) {
++  let input = '';
++  process.stdin.setEncoding('utf8');
++  for await (const chunk of process.stdin) {
++    input += chunk;
++    if (input.length > 1024 * 1024) throw new Error('批量查询输入过大');
++  }
++  const { modRoot, requests } = JSON.parse(input);
++  if (typeof modRoot !== 'string' || !path.isAbsolute(modRoot) || !Array.isArray(requests) ||
++      requests.length < 1 || requests.length > 32) throw new Error('批量查询需要模组根目录和 1..32 项请求');
++  const prefix = inside(projectPath, modRoot);
++  const items = requests.map(item => validate(item, projectPath, modRoot));
++  const stale = () => cg.isIndexStale() || cg.getFrameworkChangesSinceIndex() !== null;
++  if (stale()) throw new Error('CodeGraph RWMod 索引需要完整重建，请用补丁版执行 index');
++  const sync = await cg.sync();
++  if (sync.failedFilePaths?.length) throw new Error('存在同步失败的文件，无法读取最新索引');
++  const state = cg.getIndexState();
++  const languages = Object.entries(cg.getStats().filesByLanguage).filter(([, count]) => count > 0).map(([lang]) => lang);
++  if (stale() || state !== 'complete' || !languages.includes('rwmod') || cg.getPendingReferenceCount()) {
++    throw new Error('CodeGraph RWMod 索引不完整或需要重建，请检查 graph-status');
++  }
++  const results = [];
++  let handler: import('./mcp/tools').ToolHandler | undefined;
++  for (const item of items) {
++    if (item.op === 'query') {
++      const result = rankedSearch(cg, item.query, item.limit, item.kind, prefix || undefined).results;
++      results.push({ op: item.op, result });
++    } else {
++      handler ??= new (await import('./mcp/tools')).ToolHandler(cg);
++      const args: Record<string, unknown> = {};
++      if (item.file) Object.assign(args, { file: item.file, offset: item.offset, limit: item.limit });
++      if (item.name && item.name !== item.file) Object.assign(args, { symbol: item.name, includeCode: true });
++      const result = await handler.execute('codegraph_node', args);
++      const text = result.content[0]?.text ?? '';
++      if (result.isError) throw new Error(text || '节点读取失败');
++      results.push({ op: item.op, text: text + '\n' });
++    }
++  }
++  const { added, modified, removed } = cg.getChangedFiles();
++  if (isRebuildInProgress(projectPath) || added.length || modified.length || removed.length) {
++    throw new Error('批量查询期间项目已变更，请重试');
++  }
++  return {
++    status: { initialized: true, projectPath, languages, index: { state, reindexRecommended: false },
++      pendingChanges: { added: 0, modified: 0, removed: 0 } },
++    results,
++  };
++}
 diff --git a/src/rwmod-inheritance.ts b/src/rwmod-inheritance.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..02ffa23ebcc7a2f733010ee1ec633b854dfe7a99

@@ -38,6 +38,7 @@
     "src/resolution/resurrect-ref.ts",
     "src/resolution/rwmod-resolver.ts",
     "src/resolution/types.ts",
+    "src/rwmod-batch.ts",
     "src/rwmod-inheritance.ts",
     "src/rwmod-project.ts",
     "src/sync/watcher.ts",

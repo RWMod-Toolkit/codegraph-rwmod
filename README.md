@@ -103,6 +103,24 @@ pnpm check:toolkit --toolkit-root ..\rwmod-toolkit --extension-root "<install-re
 
 工具包嵌套查询使用 `query --path-prefix <目录>`，目录相对于索引根，通过独立参数传递，不拼入搜索文本。前缀条件在 FTS、LIKE、模糊候选名及精确补充候选的限额之前生效；`mod-copy/` 和 `other/mod/` 不属于 `mod/`。该行为从本扩展 0.5.0 起提供。原生 `path:` 包含查询保留上游语义。
 
+## 一次定位并读取多个目标
+
+`rwmod-batch` 从标准输入读取一批请求，用同一个进程检查索引、执行一次增量同步，并按输入顺序返回 `results`。适合 Agent 同时查单位、引用目标和已知文件片段。项目需先完成建图。下面的例子从本仓库根目录运行。
+
+```powershell
+$project = (Resolve-Path ./fixtures/golden/project).Path
+@{
+  modRoot = (Join-Path $project mod)
+  requests = @(
+    @{ op = "query"; query = "Demo"; kind = "unit"; limit = 1 }
+    @{ op = "read"; file = "unit.ini"; offset = 1; limit = 12 }
+  )
+} | ConvertTo-Json -Depth 5 -Compress |
+    node ./upstream/dist/bin/codegraph.js rwmod-batch --path $project
+```
+
+每批支持 1 至 32 项。直接调用扩展时，`modRoot` 为绝对路径，文件相对该目录。每项都提供 `limit`，检索最多返回 50 项，读取最多 2,000 行。读取时 `offset` 从 1 起算，可用 `name` 指定符号。查询期间检测到未同步变化或某项失败时，整批返回错误。使用工具包接口时可省略 `limit`、`offset`，工具包会从项目配置解析模组目录。
+
 ## 查询 RWMod 继承
 
 本节针对支持 `rwmod-inheritance` 的版本。建立或同步索引后，在本仓库根目录运行以下示例。文件路径相对于索引根，嵌套模组需包含 modRoot 路径段。查询只读取已建索引。
