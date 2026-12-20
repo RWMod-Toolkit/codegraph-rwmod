@@ -14,6 +14,7 @@
     "package.json",
     "README.md",
     "src/bin/codegraph.ts",
+    "src/directory.ts",
     "src/db/migrations.ts",
     "src/db/queries.ts",
     "src/db/schema.sql",

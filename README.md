@@ -13,7 +13,7 @@ node .\rwmod.mjs project graph-query agent_foundations --project $project --json
 node .\rwmod.mjs project graph-read --file units/agent_tutorial_host.ini --project $project --json
 ```
 
-在工具包根目录运行。先用 `graph-status` 核对 `rwmod` 能力和补丁来源。查询会执行增量同步，索引存在本地 `.codegraph/`。要确认宏展开后的值可用 `project effective`，要复现运行条件可用[模拟器](https://github.com/RWMod-Toolkit/rwmod-simulator)。
+在工具包根目录运行。先用 `graph-status` 核对 `rwmod` 能力和补丁来源。查询会执行增量同步。新版开发入口在带 `rwmod.config.json` 或 `mod-info.txt` 的项目使用 `.codegraph-rwmod/` 专用目录，WSL 访问 Windows 盘时用 `.codegraph-rwmod-wsl/`。要确认宏展开后的值可用 `project effective`，要复现运行条件可用[模拟器](https://github.com/RWMod-Toolkit/rwmod-simulator)。
 
 ## 开发范围
 
@@ -66,7 +66,13 @@ pnpm check
 
 ## 升级已有索引
 
-数据库迁移会补齐旧 RWMod 索引缺少的上游表，并把节点元数据迁到独立表（数据库版本 19）。语义提取版本为 33，已用旧版建立的索引需完整重建。升级后对每个实际项目执行一次：
+旧 `.codegraph/` 可继续由通用服务使用。工具包的 `project graph-status` 显示本次使用的 `indexPath`。旧目录仍在、专用目录尚未初始化时会返回 `index_incompatible`。先使用下列命令建立专用索引，保留通用目录和活动会话。
+
+```powershell
+node .\upstream\dist\bin\codegraph.js init "<项目根>"
+```
+
+已有专用库需要完整重建时使用 `index`。数据库版本为 19，语义提取版本为 33。
 
 ```powershell
 node .\upstream\dist\bin\codegraph.js index "<项目根>"
@@ -173,4 +179,4 @@ console.log(text)
 
 同名特效、弹体和炮台按引用文件和继承顺序查找。共享模板通过不同使用方指向不同目标时，保留未解析状态。修改别名或继承范围后运行 `sync`，工具会重新核对未改动文件中的相关引用。
 
-从 v0.8.0 升级到包含这些改动的源码版本时，先用新入口执行一次完整的 `index`，再恢复日常增量同步。
+从旧版本升级到含独立索引的源码版本时，按[升级已有索引](#升级已有索引)核对实际目录。`writer_locked` 表示正在重建或同步，等待写入结束后重试。`writer` 提供可识别的 PID 和角色，常驻 MCP 持有自动同步权时仍可查询。`empty_index` 表示已完成索引但没有文件，检查模组根和排除规则。

@@ -33,12 +33,10 @@ try {
   const cg = (...args) => run(process.execPath, [entry, ...args], { env });
   const initialEntry = legacy ? join(resolve(legacy), "dist", "bin", "codegraph.js") : entry;
   run(process.execPath, [initialEntry, "init", project], { env });
-  // 旧索引先原地迁移 schema，再显式重建语义；重复 index 验证升级可重试。
+  // 旧库仍可由通用服务持有。专用入口只建自己的新库。
   if (legacy) {
-    cg("sync", project);
-    const migrated = parseJsonOutput(cg("query", "Tank", "--kind", "unit", "--path", project, "--json"), "迁移后查询");
-    assert.equal(migrated[0].node.metadata.properties.name[0].value, "Tank");
-    assert.equal(toolkitCommand("graph-status").reindexRecommended, true);
+    assert.equal(toolkitCommand("graph-status").reason, "index_incompatible");
+    cg("init", project);
     cg("index", project);
     cg("index", project);
   }

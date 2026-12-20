@@ -20,10 +20,11 @@ Content-Transfer-Encoding: 8bit
  codegraph-kernel/src/lib.rs                   |    2 +
  codegraph-kernel/src/rwmod.rs                 | 1156 ++
  package.json                                  |    1 -
- src/bin/codegraph.ts                          |   66 +-
+ src/bin/codegraph.ts                          |   93 +-
  src/db/migrations.ts                          |   35 +-
  src/db/queries.ts                             |  407 +-
  src/db/schema.sql                             |    7 +
+ src/directory.ts                              |   19 +-
  src/extraction/extraction-version.ts          |    2 +-
  src/extraction/grammars.ts                    |   14 +-
  src/extraction/index.ts                       |   66 +-
@@ -51,7 +52,7 @@ Content-Transfer-Encoding: 8bit
  src/sync/watcher.ts                           |    3 +-
  src/types.ts                                  |   30 +
  src/ui-server/api/steps.ts                    |   16 +-
- 43 files changed, 13289 insertions(+), 258 deletions(-)
+ 44 files changed, 13310 insertions(+), 283 deletions(-)
  create mode 100644 codegraph-kernel/grammars/rwmod/parser.c
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/alloc.h
  create mode 100644 codegraph-kernel/grammars/rwmod/tree_sitter/array.h
@@ -11355,7 +11356,7 @@ index c3d5df441b4eb3f323e54854adcf219f4473dcfd..7e49477b4db7010a7fadcc7f68b9de38
    ],
    "workspaces": [
 diff --git a/src/bin/codegraph.ts b/src/bin/codegraph.ts
-index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1deb5b1b1 100644
+index 3fa647857368788b08ce46f5c5856fd67dda0200..1595135941babeafba40617547d7f3e8a9b6b31e 100644
 --- a/src/bin/codegraph.ts
 +++ b/src/bin/codegraph.ts
 @@ -63,6 +63,7 @@ import { buildNode25BlockBanner, buildNodeTooOldBanner, MIN_NODE_MAJOR } from '.
@@ -11366,7 +11367,48 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1
  import { EXTRACTION_VERSION } from '../extraction/extraction-version';
  import { MAX_SOURCE_FILE_SIZE_BYTES } from '../file-limits';
  import { getTelemetry, TELEMETRY_DOCS, recordIndexEvent } from '../telemetry';
-@@ -1572,6 +1573,47 @@ program
+@@ -270,28 +271,7 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
+ function resolveProjectPath(pathArg?: string): string {
+   const absolutePath = path.resolve(pathArg || process.cwd());
+ 
+-  // If exact path is initialized (has codegraph.db), use it
+-  if (isInitialized(absolutePath)) {
+-    return absolutePath;
+-  }
+-
+-  // Walk up to find nearest parent with CodeGraph initialized
+-  // Note: findNearestCodeGraphRoot finds any .codegraph folder, but we need one with codegraph.db
+-  let current = absolutePath;
+-  const root = path.parse(current).root;
+-
+-  while (current !== root) {
+-    const parent = path.dirname(current);
+-    if (parent === current) break;
+-    current = parent;
+-
+-    if (isInitialized(current)) {
+-      return current;
+-    }
+-  }
+-
+-  // Not found - return original path (will fail later with helpful error)
+-  return absolutePath;
++  return findNearestCodeGraphRoot(absolutePath) ?? absolutePath;
+ }
+ 
+ /**
+@@ -867,7 +847,9 @@ async function runInit(
+     // A fresh index on a Windows drive under WSL gets its own directory (#995).
+     // It isn't the documented name, so say where it went and why.
+     const dataDir = path.basename(getCodeGraphDir(projectPath));
+-    if (dataDir !== codeGraphDirName()) {
++    if (dataDir.startsWith('.codegraph-rwmod')) {
++      clack.log.info(`RWMod 专用索引位于 ${dataDir}/，与通用 CodeGraph 独立。`);
++    } else if (dataDir !== codeGraphDirName()) {
+       clack.log.info(
+         `The index is in ${dataDir}/: this project is on a Windows drive, so WSL keeps its own index ` +
+         `rather than share ${DEFAULT_CODEGRAPH_DIR}/ with CodeGraph on Windows. Set CODEGRAPH_DIR to choose the name yourself.`
+@@ -1572,6 +1554,47 @@ program
      }
    });
  
@@ -11376,7 +11418,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1
 +  .requiredOption('-p, --path <path>', '项目根目录')
 +  .action(async (options: { path: string }) => {
 +    const projectPath = resolveProjectPath(options.path);
-+    if (!isInitialized(projectPath)) throw new Error('CodeGraph 项目尚未初始化：' + projectPath);
++    if (!isInitialized(projectPath)) throw new Error('专用索引尚未初始化，请用补丁版 init，保留原 .codegraph：' + projectPath);
 +    const { assertNoRebuild } = await import('../mcp/writer-lock');
 +    assertNoRebuild(projectPath);
 +    const { default: CodeGraph } = await loadCodeGraph();
@@ -11414,7 +11456,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1
  /**
   * codegraph query <search>
   */
-@@ -1581,8 +1623,9 @@ program
+@@ -1581,8 +1604,9 @@ program
    .option('-p, --path <path>', 'Project path')
    .option('-l, --limit <number>', 'Maximum results', '10')
    .option('-k, --kind <kind>', 'Filter by node kind (function, class, etc.)')
@@ -11425,7 +11467,7 @@ index 3fa647857368788b08ce46f5c5856fd67dda0200..f352831d120b63f3989ec79b855793f1
      const projectPath = resolveProjectPath(options.path);
  
      try {
-@@ -1594,26 +1637,7 @@ program
+@@ -1594,26 +1618,7 @@ program
        const cg = await openIndexToRead(projectPath);
  
        const limit = parseInt(options.limit || '10', 10);
@@ -12531,6 +12573,52 @@ index 6f9f7900bdedd465ccb0371170014bb8307a730c..c206b18b9f30982a48013847cc8877b3
      file_path TEXT NOT NULL DEFAULT '',
      language TEXT NOT NULL DEFAULT 'unknown',
      status TEXT NOT NULL DEFAULT 'pending',
+diff --git a/src/directory.ts b/src/directory.ts
+index f9917f7302cb7a82d55c00f44378905d86a93f07..f7e361ab3a76539e89c6fc8ab96335205e5104c9 100644
+--- a/src/directory.ts
++++ b/src/directory.ts
+@@ -107,7 +107,18 @@ export function isCodeGraphDataDir(name: string): boolean {
+  * Every other host keeps the plain name without a stat: the WSL check is
+  * cached per process.
+  */
++export function isRwmodIndexRoot(projectRoot: string): boolean {
++  return fs.existsSync(path.join(projectRoot, 'rwmod.config.json'))
++    || fs.existsSync(path.join(projectRoot, 'mod-info.txt'))
++    || fs.existsSync(path.join(projectRoot, '.codegraph-rwmod'))
++    || fs.existsSync(path.join(projectRoot, '.codegraph-rwmod-wsl'));
++}
++
+ export function codeGraphDirNameFor(projectRoot: string): string {
++  // 通用 MCP 会在查询时维护 .codegraph，不能共享数据库或写锁。
++  if (isRwmodIndexRoot(projectRoot)) {
++    return isWslWindowsDrive(projectRoot) ? '.codegraph-rwmod-wsl' : '.codegraph-rwmod';
++  }
+   if (process.env.CODEGRAPH_DIR?.trim() || !isWslWindowsDrive(projectRoot)) return codeGraphDirName();
+   try {
+     if (fs.statSync(path.join(projectRoot, WSL_CODEGRAPH_DIR)).isDirectory()) return WSL_CODEGRAPH_DIR;
+@@ -367,8 +378,12 @@ export function findNearestCodeGraphRoot(startPath: string): string | null {
+   let current = path.resolve(startPath);
+   const root = path.parse(current).root;
+ 
++  let rwmod = false;
+   while (current !== root) {
+-    if (isInitialized(current)) {
++    const dedicated = isRwmodIndexRoot(current);
++    rwmod ||= dedicated;
++    // 子模组仍可使用上层专用索引，但不能跨入通用仓库。
++    if ((!rwmod || dedicated) && isInitialized(current)) {
+       return current;
+     }
+     const parent = path.dirname(current);
+@@ -377,7 +392,7 @@ export function findNearestCodeGraphRoot(startPath: string): string | null {
+   }
+ 
+   // Check root as well
+-  if (isInitialized(current)) {
++  if ((!rwmod || isRwmodIndexRoot(current)) && isInitialized(current)) {
+     return current;
+   }
+ 
 diff --git a/src/extraction/extraction-version.ts b/src/extraction/extraction-version.ts
 index d121d3d0b1bfd3fbab80f19395b4f1dd9d7e35c4..fb1964e90cbc6ab37bf54a616c9a82cdf13c9d0f 100644
 --- a/src/extraction/extraction-version.ts
