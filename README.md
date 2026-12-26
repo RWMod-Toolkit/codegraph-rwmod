@@ -13,7 +13,7 @@ node .\rwmod.mjs project graph-query agent_foundations --project $project --json
 node .\rwmod.mjs project graph-read --file units/agent_tutorial_host.ini --project $project --json
 ```
 
-在工具包根目录运行。先用 `graph-status` 核对 `rwmod` 能力和补丁来源。查询会执行增量同步。新版开发入口在带 `rwmod.config.json` 或 `mod-info.txt` 的项目使用 `.codegraph-rwmod/` 专用目录，WSL 访问 Windows 盘时用 `.codegraph-rwmod-wsl/`。要确认宏展开后的值可用 `project effective`，要复现运行条件可用[模拟器](https://github.com/RWMod-Toolkit/rwmod-simulator)。
+在工具包根目录运行。先用 `graph-status` 核对 `rwmod` 能力和补丁来源。查询会执行增量同步。从 v0.9.0 起，RWMod 入口在带 `rwmod.config.json` 或 `mod-info.txt` 的项目使用 `.codegraph-rwmod/` 专用目录，WSL 访问 Windows 盘时用 `.codegraph-rwmod-wsl/`。要确认宏展开后的值可用 `project effective`，要复现运行条件可用[模拟器](https://github.com/RWMod-Toolkit/rwmod-simulator)。
 
 ## 开发范围
 
@@ -179,4 +179,4 @@ console.log(text)
 
 同名特效、弹体和炮台按引用文件和继承顺序查找。共享模板通过不同使用方指向不同目标时，保留未解析状态。修改别名或继承范围后运行 `sync`，工具会重新核对未改动文件中的相关引用。
 
-从旧版本升级到含独立索引的源码版本时，按[升级已有索引](#升级已有索引)核对实际目录。`writer_locked` 表示正在重建或同步，等待写入结束后重试。`writer` 提供可识别的 PID 和角色，常驻 MCP 持有自动同步权时仍可查询。`empty_index` 表示已完成索引但没有文件，检查模组根和排除规则。
+从 v0.8.5 或更早版本升级时，按[升级已有索引](#升级已有索引)核对实际目录。`writer_locked` 表示正在重建或同步，等待写入结束后重试。`writer` 提供可识别的 PID 和角色，常驻 MCP 持有自动同步权时仍可查询。`empty_index` 表示已完成索引但没有文件，检查模组根和排除规则。
